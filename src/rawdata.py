@@ -14,7 +14,7 @@ import os
 
 
 from const import *
-from utils import geometry_maps, cake_index, array_hash
+from utils import geometry_maps, cake_index, array_hash, present_data_files
 
 def _slice_edges(slices, frac, core_frac, both_sides=True, min_valid=0.5):
     '''
@@ -329,16 +329,7 @@ class RawData():
             only partly downloaded use the files that are there (with a warning naming the missing
             ones); only a run with no data files at all raises an error.
         '''
-        present, missing = [], []
-        with h5py.File(self.master_path, 'r') as f:
-            for name in sorted(k for k in f['/entry/data'] if k.startswith('data_')):
-                link = f['/entry/data'].get(name, getlink=True)
-                if isinstance(link, h5py.ExternalLink):
-                    path = os.path.join(os.path.dirname(self.master_path), link.filename)
-                    if not os.path.exists(path):
-                        missing.append(link.filename)
-                        continue
-                present.append(name)
+        present, missing = present_data_files(self.master_path)
 
         if not present:
             raise FileNotFoundError(f'{self.master_path}: none of its data files are present ({", ".join(missing)})')

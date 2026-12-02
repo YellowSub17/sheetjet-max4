@@ -89,6 +89,18 @@ code, run `scripts/process.py --check-mask`, which recomputes each mask from its
 | `/frame/max`, `/frame/n_saturated` | (frames,) | largest unsaturated pixel value, number of saturated pixels |
 
 
+### Run table
+
+`python scripts/make_runtable.py` writes `data/runtable.csv`: what was collected, one row per run, from
+`data/datalog.csv`, `data/timelog.csv` and each run's master file (no frames are read, so it takes
+seconds). It is rebuilt from scratch every time. Master-file columns include `distance_m`, `energy_keV`,
+`n_images`, `n_cycles` (sub-frames summed per image), start and duration, per-image signal level
+(`pixel_sum_*`), and a `setup_id` shared by runs with the same distance, beam centre, wavelength, cycles and
+count time. Runs whose master file isn't on the machine keep their log columns. Timelog rows are matched by
+Data ID only when the time agrees with the master's start (some Data IDs are blank or copied from another
+group); `timelog_match` and `timelog_dt_min` say how each row was matched. It records what was collected;
+what has been processed is in `data/proc/qc/summary.csv`.
+
 ## Layout
 
 | Path | |
@@ -96,8 +108,9 @@ code, run `scripts/process.py --check-mask`, which recomputes each mask from its
 | `src/const.py` | detector geometry, data paths |
 | `src/rawdata.py` | `RawData`: reads a raw run, builds the run mask, computes the powders and frame statistics, and writes them to the run's proc file |
 | `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections |
-| `src/utils.py` | helpers shared by both classes: `geometry_maps` (per-pixel x, y, 2theta, q), `cake_index` and `pixel_factors` (solid angle and polarization) |
+| `src/utils.py` | run-independent helpers: `geometry_maps` (per-pixel x, y, 2theta, q), `cake_index`, `pixel_factors` (solid angle and polarization), `array_hash`, and master-file readers (`read_master_info`, `present_data_files`) |
 | `scripts/process.py` | processes every run (mask, powders and frame statistics), skipping runs already done |
+| `scripts/make_runtable.py` | `data/runtable.csv`: one row per run with the datalog, the timelog and what each master file says (distance, energy, frames, timing, signal level) |
 | `scripts/calib_flatfield.py` | fits the per-module flat field from the steps across module boundaries |
 | `scripts/slurm_process.sh`, `scripts/submit_all.sh` | SLURM job for one group, and the commands to submit one job per group |
 | `scripts/check_blob.py` | checks whether the bright blob changes shape within or between runs |
