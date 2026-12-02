@@ -13,7 +13,7 @@ cake in the proc file (no raw data):
 A feature that is present in "plain" but gone in "fixed" comes from the coverage, not the sample.
 Coverage of a sector = good pixels / all pixels of the sector in that q bin (from the geometry).
 
-Frames are averaged first. Writes a figure to data/proc/qc/{run}_coverage.png.
+Frames are averaged first. Writes two figures to data/proc/qc/: {run}_coverage.png and {run}_sectors.png (the run mean with the sectors used shown).
 
 usage: python plot/check_coverage.py PROC_FILE [--mark 0.67] [--min-cover 0.5] [--qmin 0.3 --qmax 1.2] [--show]
 '''
@@ -39,6 +39,30 @@ def combine(I, counts, keep):
         kept = (Iz[:, keep] * w[:, keep]).sum(1) / w[:, keep].sum(1)
         fixed = np.where(good[:, keep], I[:, keep], np.nan).mean(1)
     return plain, kept, fixed
+
+
+def plot_sectors(p, keep, phi, mark):
+    '''Run mean with the sectors used by the fixed-sector powder clear and the excluded ones darkened,
+    and the ring at q = mark. Sector k is the wedge of phi +- half a sector about the beam centre.'''
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Wedge
+    fig, ax = plt.subplots(figsize=(8, 8))
+    p.plot_mean(ax, mask=True)
+    xlim, ylim = ax.get_xlim(), ax.get_ylim()
+    centre = float(p.attrs['beam_x']), float(p.attrs['beam_y'])
+    half = 0.5 * (phi[1] - phi[0])
+    for k, a in enumerate(phi):
+        # angles in data coordinates, like the cake's phi: 0 = +x (right), 90 = +y (down in the image)
+        ax.add_patch(Wedge(centre, 6000, a - half, a + half, fc='none' if keep[k] else 'k',
+                           alpha=1 if keep[k] else 0.55, ec='w', lw=0.5))
+        r = 1250
+        ax.text(centre[0] + r * np.cos(np.radians(a)), centre[1] + r * np.sin(np.radians(a)), f'{a:.0f}',
+                color='w' if not keep[k] else 'yellow', ha='center', va='center', fontsize=8)
+    ax.contour(p.geometry()[3], levels=[mark], colors='r', linestyles='--', linewidths=0.8)
+    ax.set_xlim(xlim); ax.set_ylim(ylim)
+    ax.set_title(f'{p.name}: fixed-sector powder: sectors used (darkened = excluded)')
+    fig.tight_layout()
+    return fig
 
 
 def bump(y, x, x0, half=0.03, wing=(0.05, 0.12)):
@@ -115,6 +139,9 @@ def main():
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, dpi=120)
     print(f'  figure: {out}')
+    out_sectors = out.replace('_coverage.png', '_sectors.png') if out.endswith('_coverage.png') else out + '_sectors.png'
+    plot_sectors(p, keep, phi, args.mark).savefig(out_sectors, dpi=100)
+    print(f'  figure: {out_sectors}')
     if args.show:
         plt.show()
 
