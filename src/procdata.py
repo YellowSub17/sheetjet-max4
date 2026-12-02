@@ -35,13 +35,6 @@ def pixel_factors(xx, yy, two_theta, clen, solid_angle=True, polarization=True, 
     return f
 
 
-
-def as_procdata(p):
-    '''A ProcData from a ProcData or a proc file path.'''
-    return p if isinstance(p, ProcData) else ProcData.from_path(p)
-
-
-
 class ProcData():
     '''
         One run's proc file. Datasets are read when first asked for and then kept, so the large
