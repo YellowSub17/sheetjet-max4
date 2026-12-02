@@ -8,31 +8,13 @@ import h5py
 import numpy as np
 
 from const import *
-from rawdata import geometry_maps, cake_index
+from utils import geometry_maps, cake_index, pixel_factors
 
 
 
 # generic label names, for proc files written before the names were stored with the mask
 DEFAULT_LABELS = ['good', 'gaps', 'edges', 'seams', 'beamstop', 'blob', 'bad pixels', 'streaks']
 
-
-
-def pixel_factors(xx, yy, two_theta, clen, solid_angle=True, polarization=True, pol_frac=0.99):
-    '''
-        Factor each pixel's measured intensity carries from the geometry, to divide out:
-            solid angle:   pixel area / clen^2 * cos^3(2theta) (sr), so corrected intensities are per
-                           steradian and comparable between detector distances
-            polarization:  pol_frac*(1 - sin^2(2theta) cos^2(phi)) + (1-pol_frac)*(1 - sin^2(2theta) sin^2(phi)),
-                           for a beam polarized along the detector x axis (horizontal) by pol_frac
-    '''
-    f = np.ones(two_theta.shape)
-    if solid_angle:
-        f *= PIXEL_DX**2 / clen**2 * np.cos(two_theta)**3
-    if polarization:
-        s2 = np.sin(two_theta)**2
-        phi = np.arctan2(yy, xx)
-        f *= pol_frac * (1 - s2*np.cos(phi)**2) + (1 - pol_frac) * (1 - s2*np.sin(phi)**2)
-    return f
 
 
 class ProcData():

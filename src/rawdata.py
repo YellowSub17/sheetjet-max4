@@ -14,6 +14,7 @@ import os
 
 
 from const import *
+from utils import geometry_maps, cake_index
 
 def _slice_edges(slices, frac, core_frac, both_sides=True, min_valid=0.5):
     '''
@@ -53,20 +54,6 @@ MASK_VERSION = 6
 
 # bump when calc_frame_stats changes, so proc files made by an older version are redone
 STATS_VERSION = 1
-
-
-def geometry_maps(beam_x, beam_y, clen, lamb):
-    '''Per-pixel x, y (m, from the beam centre), scattering angle 2theta (rad) and q (1/A), for a flat
-    detector perpendicular to the beam at distance clen (m).'''
-    xx, yy = np.meshgrid((np.arange(DET_SHAPE[1]) - beam_x)*PIXEL_DX, (np.arange(DET_SHAPE[0]) - beam_y)*PIXEL_DX)
-    two_theta = np.arctan2(np.hypot(xx, yy), clen)
-    return xx, yy, two_theta, 4 * np.pi / lamb * np.sin(two_theta/2)
-
-
-def cake_index(qidx, phi, n_sec):
-    '''Cake bin of each pixel: pairs of powder q bins x n_sec sectors centred on 0, 90, 180, 270 deg.'''
-    sec = np.floor((phi / (2*np.pi) + 0.5/n_sec) * n_sec).astype(int) % n_sec
-    return (qidx // 2) * n_sec + sec
 
 
 def hist_edges():

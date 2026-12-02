@@ -20,7 +20,7 @@ pip install -e .
 ```
 
 This installs numpy, scipy, h5py, hdf5plugin (needed to read the compressed JUNGFRAU data) and
-matplotlib, and makes `src/rawdata.py`, `src/procdata.py` and `src/const.py` importable from anywhere, so the scripts in
+matplotlib, and makes `src/rawdata.py`, `src/procdata.py`, `src/utils.py` and `src/const.py` importable from anywhere, so the scripts in
 `scripts/` and `plot/` run from any folder. The install is editable: changes to `src/` take effect
 without reinstalling. Activate the environment (`source .venv/bin/activate`) in each new shell.
 
@@ -91,6 +91,7 @@ and `/powder/I`), and a run is redone when they, the data files present or the c
 | `src/const.py` | detector geometry, data paths |
 | `src/rawdata.py` | `RawData`: reads a raw run, builds the run mask, computes the powders and frame statistics, and writes them to the run's proc file |
 | `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections |
+| `src/utils.py` | helpers shared by both classes: `geometry_maps` (per-pixel x, y, 2theta, q), `cake_index` and `pixel_factors` (solid angle and polarization) |
 | `scripts/process.py` | processes every run (mask, powders and frame statistics), skipping runs already done |
 | `scripts/calib_flatfield.py` | fits the per-module flat field from the steps across module boundaries |
 | `scripts/slurm_process.sh`, `scripts/submit_all.sh` | SLURM job for one group, and the commands to submit one job per group |
@@ -174,7 +175,7 @@ c['q'], c['I'], c['cake_I']
 ### Geometry and corrections
 
 q is computed per run from the run's own master file: wavelength, beam centre and detector
-distance (`RawData.__init__` / `rawdata.geometry_maps`), for a flat detector perpendicular to the beam.
+distance (`RawData.__init__` / `utils.geometry_maps`), for a flat detector perpendicular to the beam.
 The 20261104 gas runs were taken at 0.226 m and the 20261105 runs at 0.266 m; `summary.csv` lists the
 geometry of every run.
 
