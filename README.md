@@ -114,13 +114,14 @@ what has been processed is in `data/proc/qc/summary.csv`.
 | `scripts/make_runtable.py` | `data/runtable.csv`: one row per run with the datalog, the timelog and what each master file says (distance, energy, frames, timing, signal level) |
 | `scripts/calib_flatfield.py` | fits the per-module flat field from the steps across module boundaries |
 | `scripts/slurm_process.sh`, `scripts/submit_all.sh` | SLURM job for one group, and the commands to submit one job per group |
-| `scripts/find_kinks.py` | scores every run's mean powder for narrow kinks (from the mask cutting different azimuths at different q) and flags the worst, to `data/proc/qc/kinks.csv` |
+| `scripts/compare_flatfield.py` | compares flat fields made from different runs (gas vs water), module by module |
+| `scripts/find_kinks.py` | scores every run's mean powder for narrow kinks from the mask (see [Kinks from the mask](#kinks-in-the-powder-from-the-mask)); with `--fixed` also scores the fixed-sector powder; writes `data/proc/qc/kinks.csv` |
 | `scripts/check_blob.py` | checks whether the bright blob changes shape within or between runs |
 | `plot/plot_powders.py` | powders of a run: I(q) against frame, and the mean |
 | `plot/plot_mask.py` | mask labels next to the run mean, and the mask overlaid on the mean |
 | `plot/plot_ff.py` | flat field used for a run, with each module's gain |
 | `plot/plot_aniso.py` | command line version of `ProcData.plot_aniso` for sample and gas runs, plus the ring-azimuth figure |
-| `plot/check_coverage.py` | checks whether a kink or spike in a run's powder comes from the mask changing which azimuths each q bin sees (plain vs fixed-sector mean, coverage map) |
+| `plot/check_coverage.py` | one run: is a kink or spike in its powder from the mask changing which azimuths each q bin sees? Writes `{run}_coverage.png` (plain vs fixed-sector powder, their ratio, sector coverage map) and `{run}_sectors.png` (run mean with the sectors used shown) |
 | `plot/plot_qc.py` | QC image per run and `summary.csv` of all runs, in `data/proc/qc/` |
 
 
@@ -170,6 +171,15 @@ python plot/plot_powders.py $P
 python plot/plot_mask.py $P
 python plot/plot_ff.py $P
 python plot/plot_aniso.py $P --gas data/proc/gas_background/gas_background-gas_background_1_proc.h5
+python plot/check_coverage.py $P --mark 0.67        # kink at q = 0.67 from the mask? two figures in data/proc/qc/
+```
+
+Score every run's powder for kinks from the mask (reads proc files only; `--fixed` is much slower on a
+cluster because it reads every run's cake, so run it once and keep the CSV):
+
+```
+python scripts/find_kinks.py --fixed                 # table, worst first, and data/proc/qc/kinks.csv
+python scripts/find_kinks.py --group water_KB --threshold 3
 ```
 
 In Python:
@@ -194,6 +204,23 @@ c = p.corrected()
 c['q'], c['I'], c['cake_I']
 ```
 
+Viewing (each method draws on `ax` if given, else makes a figure; use a kernel restart after code changes):
+
+```python
+p.check_run()                                   # powders, mean image and mask in one figure
+p.plot_powders(ax)                              # I(q) of every frame; max_lines, corrected, color, label, alpha
+p2.plot_powders(ax, color='r', alpha=0.4, label='run 2')      # overlay a second run on the same axes
+p.plot_powders(ax, fixed=True)                  # fixed-sector powder instead (see Kinks from the mask)
+p.plot_mean(ax, mask=True)                      # run mean, masked pixels grey; vmax sets the scale
+ax.contour(p.geometry()[3], levels=[0.67], colors='r', linestyles='--')   # ring of q = 0.67 on the mean
+p.plot_mask(ax)                                 # mask labels
+p.plot_aniso(others=[p2])                       # mean / azimuthal average (anisotropy), see aniso.py
+
+fs = p.fixed_sector_powder(min_cover=0.5, qmin=0.4, qmax=0.9)
+fs['q'], fs['I'], fs['sectors'], fs['phi'], fs['coverage']
+p.sector_coverage()                             # (128, 16) good-pixel fraction of each cake bin
+```
+
 ### Geometry and corrections
 
 q is computed per run from the run's own master file: wavelength, beam centre and detector
@@ -209,6 +236,46 @@ the detector x axis (horizontal) by `pol_frac`. Without the corrections the wate
 q = 1.93 1/A; with them at 1.97, matching the beamline's own azimuthal integration
 (`/entry/azint` in the master files).
 
+
+## Kinks in the powder from the mask
+
+The stored powder is the mean of the good pixels in each q bin. The module gaps, the beamstop and its tail,
+and the detector edge cut different azimuths in neighbouring q bins, and the scattering is not azimuthally
+uniform, so the mean steps or spikes wherever the cut changes. In the November data this gives kinks at
+q of about 0.46, 0.53-0.55, 0.64-0.67 and 0.77, from the two horizontal gaps (they lie 256-294 px above
+and below the beam centre: the vertical sectors are cut for q 0.46-0.53, the diagonal ones for 0.64-0.73).
+They are the same in every frame of a run and scale with the signal, so they stand out on a weak powder
+(e.g. `Prochlorococcus_MED4-longaxis-second-reservoir_10`, level 279, kink 8 % of the powder contrast)
+and are barely visible on a strong one. They are an artefact of the mask, not sample structure.
+
+**Fixed-sector powder.** `ProcData.fixed_sector_powder()` uses the cake (16 sectors of 22.5 deg, 128 q bins): it
+keeps the sectors with at least `min_cover` (0.5) of their pixels good at every q in `qmin`-`qmax` (default the
+whole cake) and averages them with equal weight, so every q bin averages the same azimuths.
+`plot_powders(fixed=True)` plots it. What it is not: it doesn't fill in or model the masked pixels, it covers
+only the kept azimuths (its level differs by a few percent from the plain powder, so compare shapes), it has
+half the q bins and more noise, and a sector that is only partly covered still biases the mean a little. A
+single bad q bin (a narrow dip in coverage) drops a sector for the whole range, so on the whole cake only
+3-6 of 16 sectors survive: narrow `qmin`/`qmax` or lower `min_cover` to keep more.
+
+**Checking a run.** `plot/check_coverage.py PROC_FILE --mark 0.67` writes two figures: the plain powder against the
+fixed-sector one and their ratio above the sector coverage map (sector against q, dark = masked), and the run
+mean with the sectors used shown clear and the rest darkened. It prints the height of the feature at `--mark`
+in each curve; a feature that is in the plain powder and gone in the fixed one is the mask.
+
+**Scanning all runs.** `scripts/find_kinks.py` fits a smooth curve (Savitzky-Golay, 0.3 1/A, wider than a kink,
+narrower than the water peak) to each run's mean powder and scores the largest residual in q 0.4-2.1, as a percent
+of the level (`max_pct`) and of the powder contrast, the largest minus the smallest value of the smooth curve
+(`vs_contrast_pct`, which decides the flag, default above 5). With `--fixed` it scores the fixed-sector powder
+too (`fixed_vs_contrast_pct`, `n_sectors`). Result on the 256 processed runs (20261104-05):
+- every run has the same kink, about 1 % of the level, mostly at q = 0.66 (193 runs; 0.77-0.78 in 40; 0.46 in 21);
+  what differs is how much it stands out: median 2.4 % of the contrast, 35 of 227 runs above 5 %;
+- the fixed-sector powder lowers the score about 4 times (3-6 times for most runs); no run is above 3 %,
+  and the worst remaining are `water_KB` runs at 2-3 %, about the sample's own variation;
+- there is no gap in the scores to cut at, so the 5 % threshold is only a starting value. Excluding the flagged
+  runs would discard good data for something every run has: prefer the fixed-sector powder for q 0.4-0.9, and
+  exclude a run only where the kink swamps the signal being fitted;
+- ignore runs with a level below about 50 (no beam, e.g. `test2`, `test_restart`: scores are noise), and treat runs
+  with only 3 kept sectors (`test2`, `Goldnanorods_10x`, `celluloseNC_100x`, ...) with care.
 
 ## Mask labels
 

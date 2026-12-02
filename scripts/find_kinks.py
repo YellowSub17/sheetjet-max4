@@ -23,6 +23,8 @@ import argparse
 import csv
 import glob
 import os
+import sys
+import time
 
 import numpy as np
 from scipy.signal import savgol_filter
@@ -77,11 +79,14 @@ def main():
 
     paths = args.procs or sorted(glob.glob(f'{PROC_DIR}/{args.group or "*"}/*_proc.h5'))
     rows = []
-    for path in paths:
+    for i, path in enumerate(paths):
+        t0 = time.time()
         try:
             rows.append(score_run(ProcData.from_path(path), args.smooth, args.qmin, args.qmax, args.fixed))
         except Exception as e:
             print(f'{path}: skipped ({type(e).__name__}: {e})')
+        print(f'\r[{i + 1}/{len(paths)}] {os.path.basename(path)[:60]:60s} {time.time() - t0:5.1f} s', end='', file=sys.stderr, flush=True)
+    print(file=sys.stderr)
     rows.sort(key=lambda r: -np.nan_to_num(r['vs_contrast_pct'], nan=-1))
     for r in rows:
         r['flag'] = bool(r['vs_contrast_pct'] > args.threshold)
