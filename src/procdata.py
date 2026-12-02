@@ -201,10 +201,12 @@ class ProcData():
             ax.set_title(f'{self.name}: {len(rows)} of {len(I)} frames')
         return ax
 
-    def plot_mean(self, ax=None, vmax=None):
+    def plot_mean(self, ax=None, vmax=None, mask=False):
         '''
             The run mean image, from 0 to vmax (default 4 x the median of the good pixels), with the
-            beam centre marked.
+            beam centre marked. mask=True leaves out every masked pixel (any label above 0: gaps, edges,
+            seams, beamstop, blob, bad pixels, streaks), drawn light grey, so only the pixels the
+            powders are made from are shown.
         '''
         import matplotlib.pyplot as plt
         new = ax is None
@@ -213,7 +215,11 @@ class ProcData():
         mean = self.mean.astype(float)
         if vmax is None:
             vmax = 4 * np.median(mean[self.mask == 0])
-        ax.imshow(mean, vmin=0, vmax=vmax, interpolation='nearest')
+        if mask:
+            mean = np.ma.masked_where(self.mask > 0, mean)
+        cmap = plt.get_cmap('viridis').copy()
+        cmap.set_bad('lightgrey')     # the masked pixels
+        ax.imshow(mean, cmap=cmap, vmin=0, vmax=vmax, interpolation='nearest')
         ax.plot(float(self.attrs['beam_x']), float(self.attrs['beam_y']), 'r+', ms=10)
         ax.set_title(f'{self.name}: mean' if new else 'mean')
         return ax
