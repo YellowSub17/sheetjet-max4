@@ -3,14 +3,13 @@ import sys
 import numpy as np
 import matplotlib.pyplot as plt
 
-from procdata import as_procdata
+from procdata import ProcData
 
 
 
 
 def plot_frame(p, i):
-    '''I(q) of frame i (p: ProcData or proc file path).'''
-    p = as_procdata(p)
+    '''I(q) of frame i (p: ProcData).'''
     plt.figure(figsize=(8, 5))
     plt.plot(p.q, p.I[i])
     plt.xlabel('q')
@@ -19,8 +18,7 @@ def plot_frame(p, i):
 
 
 def plot_run(p):
-    '''I(q) against frame, and the run-mean powder (p: ProcData or proc file path).'''
-    p = as_procdata(p)
+    '''I(q) against frame, and the run-mean powder (p: ProcData).'''
     q, powders = p.q, p.I
 
     fig, axs = plt.subplots(2, 1, figsize=(8, 10), sharex=True)
@@ -36,8 +34,8 @@ def plot_run(p):
 
 if __name__=='__main__':
 
-    proc_path = sys.argv[1]
+    p = ProcData.from_path(sys.argv[1])
 
-    plot_run(proc_path)
+    plot_run(p)
 
     plt.show()

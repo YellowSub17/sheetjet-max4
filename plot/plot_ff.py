@@ -5,14 +5,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from const import MOD_ORIGINS, MOD_SHAPE
-from procdata import as_procdata
+from procdata import ProcData
 
 
 
 def plot_flatfield(p):
     '''Flat field used for this run's powders (from /powder/I), with each module's gain written on it
-    (p: ProcData or proc file path).'''
-    p = as_procdata(p)
+    (p: ProcData).'''
     ff_path = p.flatfield_path
     if ff_path is None:
         print(f'{p.path}: no flat field used for the powders')
@@ -37,8 +36,8 @@ def plot_flatfield(p):
 
 if __name__=='__main__':
 
-    proc_path = sys.argv[1]
+    p = ProcData.from_path(sys.argv[1])
 
-    plot_flatfield(proc_path)
+    plot_flatfield(p)
 
     plt.show()

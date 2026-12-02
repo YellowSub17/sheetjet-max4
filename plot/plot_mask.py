@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap, BoundaryNorm
 
 from const import LABEL_COLOURS   # one colour per mask label (good, gaps, edges, seams, beamstop, ...)
-from procdata import as_procdata
+from procdata import ProcData
 
 
 
@@ -14,9 +14,8 @@ def plot_mask_values(p):
         Left: the mask, one colour per label. Right: the run mean, with only the gaps, edges and
         seams (labels 1-3, the same in every run) blanked out, so the pixels the run-specific
         labels mask can be seen. The axes are shared, so zooming one zooms the other.
-        p: ProcData or proc file path.
+        p: ProcData.
     '''
-    p = as_procdata(p)
     labels = p.labels
 
     cmap = ListedColormap(LABEL_COLOURS[:len(labels)])
@@ -42,8 +41,7 @@ def plot_mask_values(p):
 
 def plot_mask_overlay(p):
     '''Run mean with every mask except the gaps drawn on top (fully opaque).
-    Gaps are left as they are (nan in the mean, so they show up white). p: ProcData or proc file path.'''
-    p = as_procdata(p)
+    Gaps are left as they are (nan in the mean, so they show up white). p: ProcData.'''
     labels = p.labels
 
     mean = p.mean.astype(float)
@@ -67,7 +65,7 @@ def plot_mask_overlay(p):
 
 if __name__=='__main__':
 
-    p = as_procdata(sys.argv[1])
+    p = ProcData.from_path(sys.argv[1])
 
     plot_mask_values(p)
     plot_mask_overlay(p)

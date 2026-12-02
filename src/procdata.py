@@ -171,18 +171,21 @@ class ProcData():
     # ---- viewing: each draws on the axes it is given (or a new figure) and returns them; matplotlib
     # is only imported when one of these is first used, so ProcData stays light on a cluster
 
-    def plot_powders(self, ax=None, max_lines=100, cmap='viridis', corrected=False):
+    def plot_powders(self, ax=None, max_lines=None, cmap='viridis', corrected=False):
         '''
             I(q) of the run's frames, one line each, coloured by frame number (first frame darkest,
-            last frame brightest). At most max_lines frames are drawn, evenly spaced. corrected=True
-            divides out the solid angle and polarization first (see corrected()).
+            last frame brightest). Every frame is drawn, or with max_lines at most that many, evenly
+            spaced. Prints a warning when it is about to draw more than 2000 lines (10,000 take about
+            5 s). corrected=True divides out the solid angle and polarization first (see corrected()).
         '''
         import matplotlib.pyplot as plt
         new = ax is None
         if new:
             _, ax = plt.subplots(figsize=(8, 4))
         I = self.corrected()['I'] if corrected else self.I
-        rows = I[::max(1, -(-len(I) // max_lines))]
+        rows = I if max_lines is None else I[::max(1, -(-len(I) // max_lines))]
+        if len(rows) > 2000:
+            print(f'number of lines ({len(rows)}) > 2000, plotting will take longer')
         for colour, row in zip(plt.get_cmap(cmap)(np.linspace(0, 1, len(rows))), rows):
             ax.plot(self.q, row, color=colour, lw=1)
         ax.set_xlabel('q (1/$\\AA$)')
@@ -225,7 +228,7 @@ class ProcData():
         ax.set_title(f'{self.name}: mask' if new else 'mask')
         return ax
 
-    def check_run(self, max_lines=100, corrected=False, figsize=(8, 8), dpi=None):
+    def check_run(self, max_lines=None, corrected=False, figsize=(8, 8), dpi=None):
         '''
             One figure to check a run at a glance: the powders of its frames on top, the run mean and
             the mask below (their axes are shared, so zooming one zooms the other). Returns the figure.

@@ -19,7 +19,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from const import PIXEL_DX
-from procdata import as_procdata
+from procdata import ProcData
 
 
 
@@ -30,10 +30,10 @@ N_SEC = 36                              # azimuthal sectors in the cake
 
 
 class Aniso:
-    '''Flat-fielded run mean, good pixels and geometry for one proc file, about a given centre.'''
+    '''Flat-fielded run mean, good pixels and geometry for one run (a ProcData), about a given centre.'''
 
     def __init__(self, p, centre=None):
-        self.p = as_procdata(p)
+        self.p = p
         self.name = self.p.name
         self.clen, self.lamb = float(self.p.attrs['clen']), float(self.p.attrs['lamb'])
         self.img = self.p.mean.astype(np.float64) / self.p.flatfield()
@@ -228,13 +228,13 @@ if __name__=='__main__':
 
     warnings.simplefilter('ignore', RuntimeWarning)
 
-    samples = [Aniso(p) for p in args.samples]
+    samples = [Aniso(ProcData.from_path(path)) for path in args.samples]
     for a in samples:
         master = a.centre
         centre, R, rms = fit_ring_centre(a)
         print(f'{a.name}: ring centre ({centre[0]:.1f}, {centre[1]:.1f}), master ({master[0]:.1f}, {master[1]:.1f}), '
               f'ring radius {R:.1f} px, rms {rms:.1f} px')
-    gases = [Aniso(p) for p in args.gas]
+    gases = [Aniso(ProcData.from_path(path)) for path in args.gas]
 
     plot_harmonics(samples + gases)
     plot_ring_azimuth(samples[0], gases[0])
