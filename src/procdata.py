@@ -12,11 +12,6 @@ from utils import geometry_maps, cake_index, pixel_factors
 
 
 
-# generic label names, for proc files written before the names were stored with the mask
-DEFAULT_LABELS = ['good', 'gaps', 'edges', 'seams', 'beamstop', 'blob', 'bad pixels', 'streaks']
-
-
-
 class ProcData():
     '''
         One run's proc file. Datasets are read when first asked for and then kept, so the large

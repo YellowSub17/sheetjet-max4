@@ -66,7 +66,12 @@ redone automatically once the rest arrive.
 Everything per frame comes from one pass through the raw data. Intensities are flat-fielded and use
 only good pixels (`mask == 0`); saturated pixels are left out, with no other intensity cut. The
 histograms use the raw values instead. The parameters used are stored as attributes (on `/mask`
-and `/powder/I`), and a run is redone when they, the data files present or the code version change.
+and `/powder/I`), and a run is redone when they, the data files present or the statistics code version
+change. `/powder/I` also stores `mask_hash` and `flatfield_hash`, 64-bit content hashes of the mask
+used (as booleans) and of the flat field, so the powders are redone when either one really changes,
+e.g. after recalibrating the flat field. The mask has no version number: after editing the masking
+code, run `scripts/process.py --check-mask`, which recomputes each mask from its saved run mean
+(about 10 s per run, no raw data read) and redoes the powders only where the mask changed.
 
 | Dataset | Shape | |
 |---|---|---|
@@ -111,6 +116,7 @@ Process all runs of a date (or one group), from the repo root:
 python scripts/process.py --date 20261105
 python scripts/process.py --date 20261105 --group water
 python scripts/process.py --date 20261105 --overwrite      # redo everything
+python scripts/process.py --date 20261105 --check-mask     # after editing the masking code
 python scripts/process.py                                   # every date
 ```
 

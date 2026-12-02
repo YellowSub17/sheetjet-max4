@@ -2,9 +2,21 @@
 Helpers shared by rawdata.RawData (which writes the proc files) and procdata.ProcData (which reads
 them), so both bin the detector in exactly the same way.
 '''
+import hashlib
+
 import numpy as np
 
 from const import *
+
+
+def array_hash(a):
+    '''64-bit content hash of an array (dtype, shape and values) as 16 hex characters. Stable between
+    runs and machines, and changes if a single element does (not python's hash(), which is salted).'''
+    a = np.ascontiguousarray(a)
+    h = hashlib.blake2b(digest_size=8)
+    h.update(f'{a.dtype.str}{a.shape}'.encode())
+    h.update(a)
+    return h.hexdigest()
 
 
 def geometry_maps(beam_x, beam_y, clen, lamb):

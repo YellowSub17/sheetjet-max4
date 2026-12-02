@@ -37,6 +37,9 @@ MOD_ORIGINS = [(i*MOD_PITCH[0], j*MOD_PITCH[1]) for i in range(N_MODS[0]) for j 
 
 PIXEL_DX = 75e-6
 
+# generic mask label names, for proc files written before the names were stored with the mask
+DEFAULT_LABELS = ['good', 'gaps', 'edges', 'seams', 'beamstop', 'blob', 'bad pixels', 'streaks']
+
 # region (rows, cols) containing the bright streak/blob, masked per run in RawData.create_run_mask
 BLOB_ROI = (slice(1600, 1900), slice(560, 920))
 

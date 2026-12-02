@@ -14,7 +14,7 @@ import os
 
 
 from const import *
-from utils import geometry_maps, cake_index
+from utils import geometry_maps, cake_index, array_hash
 
 def _slice_edges(slices, frac, core_frac, both_sides=True, min_valid=0.5):
     '''
@@ -48,9 +48,6 @@ def _slice_edges(slices, frac, core_frac, both_sides=True, min_valid=0.5):
             end[i] = lo + after.min() - 1 if len(after) else length - 1
     return start, end
 
-
-# bump when the create_run_mask method changes, so masks saved by an older method are recomputed
-MASK_VERSION = 6
 
 # bump when calc_frame_stats changes, so proc files made by an older version are redone
 STATS_VERSION = 1
@@ -132,7 +129,7 @@ class RawData():
                         blob_thresh=0.1, blob_bg_size=61, blob_join=15, blob_grow=5,
                         bad_thresh=0.2, bad_size=5,
                         streak_thresh=0.05, streak_min_size=20, streak_grow_rows=15, streak_grow_cols=4, streak_bs_gap=30,
-                        overwrite=False):
+                        overwrite=False, recompute=False):
         '''
             Labelled mask for this run (use mask>0 for all masked pixels):
                 0: good pixels
@@ -181,6 +178,11 @@ class RawData():
             Calculated once and saved to the proc file as /mask (with the run mean); later calls
             with the same parameters load it from there. A saved run mean is reused, so changing
             the parameters doesn't re-read the raw data.
+
+            There is no version number: after changing this code, recompute=True redoes the mask
+            from the saved run mean (~10 s, no raw data read) and overwrite=True also re-reads the
+            raw data for the mean. Whether a changed mask matters downstream is decided by its hash
+            (see input_hashes), which is stored with the powders.
         '''
         params = dict(edge_width=edge_width, seam_width=seam_width,
                       bs_edge_frac=bs_edge_frac, bs_core_frac=bs_core_frac, bs_smooth=bs_smooth, bs_round=bs_round,
@@ -188,9 +190,9 @@ class RawData():
                       blob_join=blob_join, blob_grow=blob_grow, bad_thresh=bad_thresh, bad_size=bad_size,
                       streak_thresh=streak_thresh, streak_min_size=streak_min_size,
                       streak_grow_rows=streak_grow_rows, streak_grow_cols=streak_grow_cols, streak_bs_gap=streak_bs_gap,
-                      data_files=self.data_files_attr(), version=MASK_VERSION)
+                      data_files=self.data_files_attr())
 
-        if not overwrite:
+        if not (overwrite or recompute):
             saved = self.read_proc('mask', params)
             if saved is not None:
                 return saved
@@ -417,6 +419,15 @@ class RawData():
                     self._flatfield = f['flatfield'][...]
         return self._flatfield
 
+    def input_hashes(self, qmin=0.3, qmax=2.3):
+        '''
+            Content hashes of what the powders depend on besides the raw frames: the mask used (get_mask,
+            as booleans, so relabelling alone doesn't count) and the flat field. Stored with /powder/I,
+            so a run is redone when either one really changed. The defaults match calc_frame_stats.
+        '''
+        return dict(mask_hash=array_hash(self.get_mask(qmin=qmin, qmax=qmax)),
+                    flatfield_hash=array_hash(self.get_flatfield()))
+
     def _powder_bins(self, nq, qmin, qmax, n_sec):
         '''Good pixels in the powder q range (flat indices), their q bin, cake bin and flat field.'''
         mask = self.get_mask(qmin=qmin, qmax=qmax)
@@ -551,7 +562,8 @@ class RawData():
         self.write_proc('max', out['max_image'])
         self.write_proc('powder/I', out['powder_I'], dict(params, flatfield=str(self.flatfield_path),
                                                             saturation_value=self.saturation_value,
-                                                            data_files=self.data_files_attr(), version=STATS_VERSION))
+                                                            data_files=self.data_files_attr(), version=STATS_VERSION,
+                                                            **self.input_hashes(qmin, qmax)))
         return out
 
     def n_frames(self):
