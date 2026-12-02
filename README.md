@@ -119,6 +119,7 @@ what has been processed is in `data/proc/qc/summary.csv`.
 | `plot/plot_mask.py` | mask labels next to the run mean, and the mask overlaid on the mean |
 | `plot/plot_ff.py` | flat field used for a run, with each module's gain |
 | `plot/plot_aniso.py` | command line version of `ProcData.plot_aniso` for sample and gas runs, plus the ring-azimuth figure |
+| `plot/check_coverage.py` | checks whether a kink or spike in a run's powder comes from the mask changing which azimuths each q bin sees (plain vs fixed-sector mean, coverage map) |
 | `plot/plot_qc.py` | QC image per run and `summary.csv` of all runs, in `data/proc/qc/` |
 
 
