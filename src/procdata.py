@@ -3,6 +3,7 @@ Reading a run's processed file (written by rawdata.RawData) and fast post-proces
 as the solid-angle and polarization corrections. Nothing here touches the raw data.
 '''
 import os
+import warnings
 
 import h5py
 import numpy as np
@@ -38,6 +39,7 @@ class ProcData():
             f.visititems(lambda name, obj: self.datasets.append(name) if isinstance(obj, h5py.Dataset) else None)
         self._data = {}
         self._geometry = {}
+        self._coverage = None
 
     @classmethod
     def from_path(cls, path):
@@ -168,10 +170,55 @@ class ProcData():
         return out
 
 
+    def sector_coverage(self):
+        '''(nq/2, n_sec) fraction of each cake bin's pixels that are good (mask == 0): good pixels / all
+        pixels of the bin from the geometry. Low where gaps, the beamstop or the detector edge cut the bin.'''
+        if self._coverage is None:
+            xx, yy, _, q_map = self.geometry()
+            meta = self.dset_attrs('powder/I')
+            nq, qmin, qmax = int(meta['nq']), float(meta['qmin']), float(meta['qmax'])
+            n_sec = self['cake/I'].shape[2]
+            qidx = np.digitize(q_map, np.linspace(qmin, qmax, nq + 1)).ravel() - 1
+            ok = (qidx >= 0) & (qidx < nq)
+            cidx = cake_index(qidx[ok], np.arctan2(yy, xx).ravel()[ok], n_sec)
+            full = np.bincount(cidx, minlength=(nq // 2) * n_sec).reshape(nq // 2, n_sec)
+            with np.errstate(invalid='ignore', divide='ignore'):
+                self._coverage = self['cake/counts'] / full
+        return self._coverage
+
+    def fixed_sector_powder(self, min_cover=0.5, qmin=None, qmax=None, corrected=False):
+        '''
+            Powder from a fixed set of azimuthal sectors, for q ranges where the mask (module gaps,
+            beamstop, detector edge) cuts different azimuths in neighbouring q bins and so makes the
+            plain powder step or kink. The sectors used are those with at least min_cover of their pixels
+            good at every q in qmin-qmax (default: the whole cake); each frame's I at a q is the mean
+            of those sectors with equal weight, so every q bin averages the same azimuths. It does not
+            fill in or correct the masked pixels, and covers only those azimuths (its level differs a few
+            percent from the plain powder: compare shapes). Uses the cake, so q has half the powder's bins.
+
+            Returns a dict: q (nq/2,), I (frames, nq/2), sectors (n_sec,) bool of the sectors used,
+            phi (n_sec,) their centres in deg, coverage (nq/2, n_sec). corrected=True uses the solid
+            angle and polarization corrected cake (see corrected()).
+        '''
+        if 'cake/I' not in self:
+            raise ValueError(f'{self.path} has no cake')
+        q, phi, coverage = self['cake/q'], self['cake/phi'], self.sector_coverage()
+        cake = self.corrected()['cake_I'] if corrected else self['cake/I']
+        window = (q >= (q[0] if qmin is None else qmin)) & (q <= (q[-1] if qmax is None else qmax))
+        sectors = (coverage[window] >= min_cover).all(axis=0)
+        if not sectors.any():
+            raise ValueError(f'no sector has {min_cover:g} of its pixels good over the whole q range: '
+                             'lower min_cover or narrow qmin-qmax')
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore', RuntimeWarning)     # all-NaN bins
+            I = np.nanmean(cake[:, :, sectors], axis=2)
+        return dict(q=q, I=I, sectors=sectors, phi=phi, coverage=coverage)
+
+
     # ---- viewing: each draws on the axes it is given (or a new figure) and returns them; matplotlib
     # is only imported when one of these is first used, so ProcData stays light on a cluster
 
-    def plot_powders(self, ax=None, max_lines=None, cmap='viridis', corrected=False, color=None, label=None, alpha=1.0):
+    def plot_powders(self, ax=None, max_lines=None, cmap='viridis', corrected=False, color=None, label=None, alpha=1.0, fixed=False):
         '''
             I(q) of the run's frames, one line each, coloured by frame number (first frame darkest,
             last frame brightest). Every frame is drawn, or with max_lines at most that many, evenly
@@ -181,16 +228,23 @@ class ProcData():
             and tell them apart with color (one colour for every frame, instead of cmap) and label (shown
             in a legend), with alpha < 1 for runs with many frames. Use corrected=True when the runs
             have different detector distances, so both are per steradian.
+
+            fixed=True plots the fixed-sector powder instead (see fixed_sector_powder, default
+            settings), which has no kinks from the mask cutting different azimuths at different q.
         '''
         import matplotlib.pyplot as plt
         new = ax is None
         if new:
             _, ax = plt.subplots(figsize=(8, 4))
-        I = self.corrected()['I'] if corrected else self.I
+        if fixed:
+            fs = self.fixed_sector_powder(corrected=corrected)
+            q, I = fs['q'], fs['I']
+        else:
+            q, I = self.q, (self.corrected()['I'] if corrected else self.I)
         rows = I if max_lines is None else I[::max(1, -(-len(I) // max_lines))]
         colours = [color] * len(rows) if color is not None else plt.get_cmap(cmap)(np.linspace(0, 1, len(rows)))
         for k, (colour, row) in enumerate(zip(colours, rows)):
-            ax.plot(self.q, row, color=colour, lw=1, alpha=alpha, label=label if k == 0 else None)
+            ax.plot(q, row, color=colour, lw=1, alpha=alpha, label=label if k == 0 else None)
         if label is not None:
             legend = ax.legend()
             for handle in getattr(legend, 'legend_handles', getattr(legend, 'legendHandles', [])):
@@ -198,7 +252,7 @@ class ProcData():
         ax.set_xlabel('q (1/$\\AA$)')
         ax.set_ylabel('I (corrected, per sr)' if corrected else 'I (mean per pixel)')
         if new:
-            ax.set_title(f'{self.name}: {len(rows)} of {len(I)} frames')
+            ax.set_title(f'{self.name}: {len(rows)} of {len(I)} frames' + (', fixed sectors' if fixed else ''))
         return ax
 
     def plot_mean(self, ax=None, vmax=None, mask=False):

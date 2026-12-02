@@ -107,7 +107,7 @@ what has been processed is in `data/proc/qc/summary.csv`.
 |---|---|
 | `src/const.py` | detector geometry, data paths |
 | `src/rawdata.py` | `RawData`: reads a raw run, builds the run mask, computes the powders and frame statistics, and writes them to the run's proc file |
-| `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections, and views it (`check_run`, `plot_powders`, `plot_mean`, `plot_mask`) and the anisotropy of the run mean (`aniso`, `plot_aniso`) |
+| `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections, and views it (`check_run`, `plot_powders`, `plot_mean`, `plot_mask`), has a fixed-sector powder that avoids kinks from the mask (`fixed_sector_powder`, `plot_powders(fixed=True)`) and the anisotropy of the run mean (`aniso`, `plot_aniso`) |
 | `src/aniso.py` | anisotropy of a run's mean image against its azimuthal average (harmonics, cakes, ring-centre fit); used through `ProcData.aniso` and `ProcData.plot_aniso` |
 | `src/utils.py` | run-independent helpers: `geometry_maps` (per-pixel x, y, 2theta, q), `cake_index`, `pixel_factors` (solid angle and polarization), `array_hash`, and master-file readers (`read_master_info`, `present_data_files`) |
 | `scripts/process.py` | processes every run (mask, powders and frame statistics), skipping runs already done |

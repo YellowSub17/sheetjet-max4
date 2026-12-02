@@ -25,39 +25,20 @@ import numpy as np
 
 from const import PROC_DIR
 from procdata import ProcData
-from utils import cake_index
 
 
-def sector_means(p):
-    '''Run-mean cake I (nq, n_sec), good pixels per bin and all pixels per bin (from the geometry).'''
-    xx, yy, _, q_map = p.geometry()
-    meta = p.dset_attrs('powder/I')
-    nq, qmin, qmax = int(meta['nq']), float(meta['qmin']), float(meta['qmax'])
-    cake = p['cake/I']
-    n_sec = cake.shape[2]
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', RuntimeWarning)
-        I = np.nanmean(cake, axis=0)
-    qidx = np.digitize(q_map, np.linspace(qmin, qmax, nq + 1)).ravel() - 1
-    ok = (qidx >= 0) & (qidx < nq)
-    cidx = cake_index(qidx[ok], np.arctan2(yy, xx).ravel()[ok], n_sec)
-    full = np.bincount(cidx, minlength=(nq // 2) * n_sec).reshape(nq // 2, n_sec)
-    return I, p['cake/counts'].astype(float), full.astype(float)
-
-
-def combine(I, counts, coverage, q, min_cover, qmin, qmax):
-    '''plain, kept and fixed-sector curves, and the sectors kept (well covered at every q in qmin-qmax).'''
-    window = (q >= qmin) & (q <= qmax)
-    keep = (coverage[window] >= min_cover).all(axis=0)
+def combine(I, counts, keep):
+    '''plain, kept (pixel-weighted) and fixed (equal weight) curves from the run-mean cake I and its pixel counts,
+    for the sectors kept.'''
     good = np.isfinite(I) & (counts > 0)
     Iz = np.where(good, I, 0.0)
     w = np.where(good, counts, 0.0)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)
         plain = (Iz * w).sum(1) / w.sum(1)
-        kept = (Iz[:, keep] * w[:, keep]).sum(1) / w[:, keep].sum(1) if keep.any() else np.full(len(q), np.nan)
-        fixed = np.where(good[:, keep], I[:, keep], np.nan).mean(1) if keep.any() else np.full(len(q), np.nan)
-    return plain, kept, fixed, keep
+        kept = (Iz[:, keep] * w[:, keep]).sum(1) / w[:, keep].sum(1)
+        fixed = np.where(good[:, keep], I[:, keep], np.nan).mean(1)
+    return plain, kept, fixed
 
 
 def bump(y, x, x0, half=0.03, wing=(0.05, 0.12)):
@@ -94,20 +75,21 @@ def main():
     qmin = q[0] if args.qmin is None else args.qmin
     qmax = q[-1] if args.qmax is None else args.qmax
 
-    I, counts, full = sector_means(p)
-    with np.errstate(invalid='ignore', divide='ignore'):
-        coverage = counts / full
-    plain, kept, fixed, keep = combine(I, counts, coverage, q, args.min_cover, qmin, qmax)
-    phi = p['cake/phi']
+    try:
+        fs = p.fixed_sector_powder(args.min_cover, args.qmin, args.qmax)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    keep, phi, coverage = fs['sectors'], fs['phi'], fs['coverage']
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        I = np.nanmean(p['cake/I'], axis=0)
+    plain, kept, fixed = combine(I, p['cake/counts'].astype(float), keep)
 
     print(f'{p.name}: {len(p.I)} frames, q {q[0]:.2f}-{q[-1]:.2f}, coverage needed over q {qmin:.2f}-{qmax:.2f}')
-    print(f'  sectors kept ({keep.sum()} of {len(keep)}): phi = ' + (', '.join(f'{a:.0f}' for a in phi[keep]) or 'none'))
-    if not keep.any():
-        print('  no sector is covered everywhere: lower --min-cover or narrow --qmin/--qmax')
-    else:
-        print(f'  feature at q = {args.mark} (peak over a straight line through its wings, % of the level):')
-        for label, y in (('plain', plain), ('kept sectors', kept), ('fixed sectors', fixed)):
-            print(f'    {label:13s}{bump(y, q, args.mark):+6.2f} %')
+    print(f'  sectors kept ({keep.sum()} of {len(keep)}): phi = ' + ', '.join(f'{a:.0f}' for a in phi[keep]))
+    print(f'  feature at q = {args.mark} (peak over a straight line through its wings, % of the level):')
+    for label, y in (('plain', plain), ('kept sectors', kept), ('fixed sectors', fixed)):
+        print(f'    {label:13s}{bump(y, q, args.mark):+6.2f} %')
 
     fig, axs = plt.subplots(3, 1, figsize=(8, 11), sharex=True)
     axs[0].plot(q, plain, label='plain (all good pixels)')
