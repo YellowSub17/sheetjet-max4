@@ -45,6 +45,9 @@ ENERGY_KEV = 12.7109
 # generic mask label names, for proc files written before the names were stored with the mask
 DEFAULT_LABELS = ['good', 'gaps', 'edges', 'seams', 'beamstop', 'blob', 'bad pixels', 'streaks']
 
+# one colour per mask label, in the same order, for drawing masks
+LABEL_COLOURS = ['white', 'black', 'tab:orange', 'tab:green', 'tab:red', 'tab:blue', 'magenta', 'tab:purple']
+
 # region (rows, cols) containing the bright streak/blob, masked per run in RawData.create_run_mask
 BLOB_ROI = (slice(1600, 1900), slice(560, 920))
 

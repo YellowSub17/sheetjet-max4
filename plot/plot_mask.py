@@ -4,12 +4,8 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap, BoundaryNorm
 
+from const import LABEL_COLOURS   # one colour per mask label (good, gaps, edges, seams, beamstop, ...)
 from procdata import as_procdata
-
-
-
-# one colour per mask label: good, gaps, edges, seams, beamstop, blob, bad pixels, streaks
-LABEL_COLOURS = ['white', 'black', 'tab:orange', 'tab:green', 'tab:red', 'tab:blue', 'magenta', 'tab:purple']
 
 
 

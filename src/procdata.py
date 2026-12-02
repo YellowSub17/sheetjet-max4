@@ -166,3 +166,75 @@ class ProcData():
                 out['cake_factor'] = (np.bincount(cidx, fac, nc) / np.bincount(cidx, minlength=nc)).reshape(nq // 2, n_sec)
             out['cake_I'] = out['cake_I'] / out['cake_factor']
         return out
+
+
+    # ---- viewing: each draws on the axes it is given (or a new figure) and returns them; matplotlib
+    # is only imported when one of these is first used, so ProcData stays light on a cluster
+
+    def plot_powders(self, ax=None, max_lines=100, cmap='viridis', corrected=False):
+        '''
+            I(q) of the run's frames, one line each, coloured by frame number (first frame darkest,
+            last frame brightest). At most max_lines frames are drawn, evenly spaced. corrected=True
+            divides out the solid angle and polarization first (see corrected()).
+        '''
+        import matplotlib.pyplot as plt
+        new = ax is None
+        if new:
+            _, ax = plt.subplots(figsize=(8, 4))
+        I = self.corrected()['I'] if corrected else self.I
+        rows = I[::max(1, -(-len(I) // max_lines))]
+        for colour, row in zip(plt.get_cmap(cmap)(np.linspace(0, 1, len(rows))), rows):
+            ax.plot(self.q, row, color=colour, lw=1)
+        ax.set_xlabel('q (1/$\\AA$)')
+        ax.set_ylabel('I (corrected, per sr)' if corrected else 'I (mean per pixel)')
+        if new:
+            ax.set_title(f'{self.name}: {len(rows)} of {len(I)} frames')
+        return ax
+
+    def plot_mean(self, ax=None, vmax=None):
+        '''
+            The run mean image, from 0 to vmax (default 4 x the median of the good pixels), with the
+            beam centre marked.
+        '''
+        import matplotlib.pyplot as plt
+        new = ax is None
+        if new:
+            _, ax = plt.subplots(figsize=(6, 6))
+        mean = self.mean.astype(float)
+        if vmax is None:
+            vmax = 4 * np.median(mean[self.mask == 0])
+        ax.imshow(mean, vmin=0, vmax=vmax, interpolation='nearest')
+        ax.plot(float(self.attrs['beam_x']), float(self.attrs['beam_y']), 'r+', ms=10)
+        ax.set_title(f'{self.name}: mean' if new else 'mean')
+        return ax
+
+    def plot_mask(self, ax=None, legend=True):
+        '''The labelled mask, one colour per label (see LABEL_COLOURS), with the label names as a legend.'''
+        import matplotlib.pyplot as plt
+        from matplotlib.colors import ListedColormap, BoundaryNorm
+        from matplotlib.patches import Patch
+        new = ax is None
+        if new:
+            _, ax = plt.subplots(figsize=(6, 6))
+        labels = self.labels
+        ax.imshow(self.mask, cmap=ListedColormap(LABEL_COLOURS[:len(labels)]),
+                  norm=BoundaryNorm(np.arange(len(labels) + 1) - 0.5, len(labels)), interpolation='nearest')
+        if legend:
+            ax.legend(handles=[Patch(facecolor=c, edgecolor='grey', label=l) for c, l in zip(LABEL_COLOURS, labels)],
+                      loc='upper center', bbox_to_anchor=(0.5, -0.06), ncol=4, fontsize=6, frameon=False)
+        ax.set_title(f'{self.name}: mask' if new else 'mask')
+        return ax
+
+    def check_run(self, max_lines=100, corrected=False, figsize=(8, 8), dpi=None):
+        '''
+            One figure to check a run at a glance: the powders of its frames on top, the run mean and
+            the mask below (their axes are shared, so zooming one zooms the other). Returns the figure.
+        '''
+        import matplotlib.pyplot as plt
+        fig = plt.figure(figsize=figsize, dpi=dpi)
+        gs = fig.add_gridspec(2, 2, height_ratios=[1, 1.15], hspace=0.3)
+        ax = self.plot_powders(fig.add_subplot(gs[0, :]), max_lines=max_lines, corrected=corrected)
+        ax.set_title(self.name)
+        mean_ax = self.plot_mean(fig.add_subplot(gs[1, 0]))
+        self.plot_mask(fig.add_subplot(gs[1, 1], sharex=mean_ax, sharey=mean_ax))
+        return fig

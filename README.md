@@ -107,7 +107,7 @@ what has been processed is in `data/proc/qc/summary.csv`.
 |---|---|
 | `src/const.py` | detector geometry, data paths |
 | `src/rawdata.py` | `RawData`: reads a raw run, builds the run mask, computes the powders and frame statistics, and writes them to the run's proc file |
-| `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections |
+| `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections, and views it (`check_run`, `plot_powders`, `plot_mean`, `plot_mask`) |
 | `src/utils.py` | run-independent helpers: `geometry_maps` (per-pixel x, y, 2theta, q), `cake_index`, `pixel_factors` (solid angle and polarization), `array_hash`, and master-file readers (`read_master_info`, `present_data_files`) |
 | `scripts/process.py` | processes every run (mask, powders and frame statistics), skipping runs already done |
 | `scripts/make_runtable.py` | `data/runtable.csv`: one row per run with the datalog, the timelog and what each master file says (distance, energy, frames, timing, signal level) |
