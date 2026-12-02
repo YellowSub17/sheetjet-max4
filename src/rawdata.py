@@ -374,10 +374,6 @@ class RawData():
                     yield start, block
                     start += block.shape[0]
 
-    def get_data(self):
-        '''Whole run in memory: only for small runs, use iter_frames for big ones.'''
-        return np.concatenate([block for _, block in self.iter_frames(chunk=100)])
-
     def calc_mean(self, dtype=np.float32):
         '''Run mean of the raw frames (no flat field, so calib_flatfield.py can fit it).'''
         total = np.zeros(DET_SHAPE, np.float64)
