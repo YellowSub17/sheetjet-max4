@@ -8,9 +8,9 @@ cake in the proc file (no raw data):
 
     plain        every good pixel, as in the stored powder
     kept         the same, but only in the azimuthal sectors that are well covered at every q
-    balanced     those sectors with equal weight each: a fixed set of azimuths at every q
+    fixed        those sectors with equal weight each: a fixed set of azimuths at every q
 
-A feature that is present in "plain" but gone in "balanced" comes from the coverage, not the sample.
+A feature that is present in "plain" but gone in "fixed" comes from the coverage, not the sample.
 Coverage of a sector = good pixels / all pixels of the sector in that q bin (from the geometry).
 
 Frames are averaged first. Writes a figure to data/proc/qc/{run}_coverage.png.
@@ -46,7 +46,7 @@ def sector_means(p):
 
 
 def combine(I, counts, coverage, q, min_cover, qmin, qmax):
-    '''plain, kept and balanced curves, and the sectors kept (well covered at every q in qmin-qmax).'''
+    '''plain, kept and fixed-sector curves, and the sectors kept (well covered at every q in qmin-qmax).'''
     window = (q >= qmin) & (q <= qmax)
     keep = (coverage[window] >= min_cover).all(axis=0)
     good = np.isfinite(I) & (counts > 0)
@@ -56,8 +56,8 @@ def combine(I, counts, coverage, q, min_cover, qmin, qmax):
         warnings.simplefilter('ignore', RuntimeWarning)
         plain = (Iz * w).sum(1) / w.sum(1)
         kept = (Iz[:, keep] * w[:, keep]).sum(1) / w[:, keep].sum(1) if keep.any() else np.full(len(q), np.nan)
-        balanced = np.where(good[:, keep], I[:, keep], np.nan).mean(1) if keep.any() else np.full(len(q), np.nan)
-    return plain, kept, balanced, keep
+        fixed = np.where(good[:, keep], I[:, keep], np.nan).mean(1) if keep.any() else np.full(len(q), np.nan)
+    return plain, kept, fixed, keep
 
 
 def bump(y, x, x0, half=0.03, wing=(0.05, 0.12)):
@@ -97,7 +97,7 @@ def main():
     I, counts, full = sector_means(p)
     with np.errstate(invalid='ignore', divide='ignore'):
         coverage = counts / full
-    plain, kept, balanced, keep = combine(I, counts, coverage, q, args.min_cover, qmin, qmax)
+    plain, kept, fixed, keep = combine(I, counts, coverage, q, args.min_cover, qmin, qmax)
     phi = p['cake/phi']
 
     print(f'{p.name}: {len(p.I)} frames, q {q[0]:.2f}-{q[-1]:.2f}, coverage needed over q {qmin:.2f}-{qmax:.2f}')
@@ -106,19 +106,19 @@ def main():
         print('  no sector is covered everywhere: lower --min-cover or narrow --qmin/--qmax')
     else:
         print(f'  feature at q = {args.mark} (peak over a straight line through its wings, % of the level):')
-        for label, y in (('plain', plain), ('kept sectors', kept), ('balanced', balanced)):
+        for label, y in (('plain', plain), ('kept sectors', kept), ('fixed sectors', fixed)):
             print(f'    {label:13s}{bump(y, q, args.mark):+6.2f} %')
 
     fig, axs = plt.subplots(3, 1, figsize=(8, 11), sharex=True)
     axs[0].plot(q, plain, label='plain (all good pixels)')
     axs[0].plot(q, kept, label='kept sectors, pixel-weighted')
-    axs[0].plot(q, balanced, label='kept sectors, equal weight')
+    axs[0].plot(q, fixed, label='fixed sectors (kept, equal weight)')
     axs[0].set_ylabel('I (run mean, per pixel)')
     axs[0].legend()
     axs[0].set_title(p.name)
 
-    axs[1].plot(q, plain / balanced, label='plain / balanced')
-    axs[1].plot(q, kept / balanced, label='kept / balanced')
+    axs[1].plot(q, plain / fixed, label='plain / fixed')
+    axs[1].plot(q, kept / fixed, label='kept / fixed')
     axs[1].set_ylabel('ratio')
     axs[1].legend()
 
