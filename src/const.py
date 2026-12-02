@@ -37,6 +37,11 @@ MOD_ORIGINS = [(i*MOD_PITCH[0], j*MOD_PITCH[1]) for i in range(N_MODS[0]) for j 
 
 PIXEL_DX = 75e-6
 
+# beam of the November 2026 MAX IV run: the same in every master file (checked over all 261 runs on 4-5 Nov
+# in data/runtable.csv), so it isn't a column there
+WAVELENGTH_A = 0.975418
+ENERGY_KEV = 12.7109
+
 # generic mask label names, for proc files written before the names were stored with the mask
 DEFAULT_LABELS = ['good', 'gaps', 'edges', 'seams', 'beamstop', 'blob', 'bad pixels', 'streaks']
 

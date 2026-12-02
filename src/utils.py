@@ -11,7 +11,6 @@ import numpy as np
 
 from const import *
 
-HC_KEV_A = 12.398419843   # keV x Angstrom
 
 
 def array_hash(a):
@@ -83,14 +82,10 @@ def read_master_info(master_path):
         scalars and the small per-image arrays, never the frames, the pixel mask or the ADU histograms,
         so it takes milliseconds. Fields the file lacks are left out.
 
-            distance_m, wavelength_A, energy_keV, beam_x, beam_y, count_time_s, frame_time_s, n_cycles,
-            n_images (written), n_images_planned, start_utc, end_utc (datetimes), gain_files_id (short
-            hash of the 18 gain map names), n_data_files_present, n_data_files_expected, and over the
-            run's images: pixel_sum_mean/min/max/cv_pct, max_value_max, saturated_px_sum,
-            error_px_max, efficiency_min
-            attenuator_transmission, total_flux, ring_current_mA, sample_temperature, beam_size_x/y,
-            sample_name, jfjoch_release, phi_min/phi_max (goniometer): in the files seen so far the
-            first three are 0 (not recorded), kept so they can be checked on other machines
+            distance_m, wavelength_A, beam_x, beam_y, count_time_s, frame_time_s, n_cycles,
+            n_images (written), n_images_planned, start_utc, end_utc (datetimes), n_data_files_present,
+            n_data_files_expected, and over the run's images: pixel_sum_mean/min/max/cv_pct,
+            max_value_max, saturated_px_sum, error_px_max, efficiency_min
     '''
     if not os.path.exists(master_path):
         return None
@@ -108,38 +103,11 @@ def read_master_info(master_path):
             v = get(path)
             if v is not None:
                 info[key] = int(v) if key.startswith('n_') else float(v)
-        if 'wavelength_A' in info:
-            info['energy_keV'] = HC_KEV_A / info['wavelength_A']
-
-        # fields that are 0 in the files seen so far (attenuator, flux, ring current) but may differ elsewhere
-        for key, path in dict(attenuator_transmission='/entry/instrument/attenuator/attenuator_transmission',
-                              total_flux='/entry/instrument/beam/total_flux', ring_current_mA='/entry/source/current',
-                              sample_temperature='/entry/sample/temperature').items():
-            v = get(path)
-            if v is not None and np.size(v):
-                info[key] = float(np.ravel(v)[0])
-        size = get('/entry/instrument/beam/incident_beam_size')
-        if size is not None and np.size(size) >= 2:
-            info['beam_size_x'], info['beam_size_y'] = (float(x) for x in np.ravel(size)[:2])
-        for key, path in dict(sample_name='/entry/sample/name',
-                              jfjoch_release='/entry/instrument/detector/detectorSpecific/jfjoch_release').items():
-            v = get(path)
-            if v is not None:
-                info[key] = v.decode() if isinstance(v, bytes) else str(v)
-        phi = get('/entry/sample/goniometer/phi')
-        if phi is not None and np.size(phi):
-            info['phi_min'], info['phi_max'] = float(np.min(phi)), float(np.max(phi))
 
         for key, path in dict(start_utc='/entry/start_time', end_utc='/entry/end_time').items():
             v = get(path)
             if v is not None:
                 info[key] = _parse_time(v.decode() if isinstance(v, bytes) else str(v))
-
-        gains = get(f'{det}/detectorSpecific/gain_file_names')
-        if gains is not None:
-            h = hashlib.blake2b(digest_size=3)
-            h.update('\n'.join(g.decode() if isinstance(g, bytes) else str(g) for g in np.atleast_1d(gains)).encode())
-            info['gain_files_id'] = h.hexdigest()
 
         psum = get('/entry/image/pixel_sum')
         if psum is not None and np.size(psum):

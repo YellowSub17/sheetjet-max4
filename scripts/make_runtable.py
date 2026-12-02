@@ -51,13 +51,11 @@ COLUMNS = (['date', 'group', 'sub_group', 'run', 'run_id', 'has_master', 'in_dat
             'data_id', 'n_data_files_present', 'n_data_files_expected']
            + list(SHARED.values()) + ['nozzle_image',
             'timelog_match', 'timelog_dt_min', 'timelog_time', 'samples', 'nozzle', 'keV_log', 'timelog_comment', 'log_conflict',
-            'setup_id', 'distance_m', 'wavelength_A', 'energy_keV', 'beam_x', 'beam_y', 'centre_shift_px',
-            'count_time_s', 'frame_time_s', 'n_cycles', 'subframe_ms', 'n_images', 'n_images_planned', 'gain_files_id',
+            'setup_id', 'distance_m', 'beam_x', 'beam_y', 'centre_shift_px',
+            'count_time_s', 'frame_time_s', 'n_cycles', 'subframe_ms', 'n_images', 'n_images_planned',
             'start_utc', 'end_utc', 'start_local', 'duration_s',
             'pixel_sum_mean', 'pixel_sum_min', 'pixel_sum_max', 'pixel_sum_cv_pct', 'max_value_max',
             'saturated_px_sum', 'error_px_max', 'efficiency_min',
-            'attenuator_transmission', 'total_flux', 'ring_current_mA', 'sample_temperature', 'beam_size_x', 'beam_size_y',
-            'sample_name', 'phi_min', 'phi_max', 'jfjoch_release',
             'd_min_edge_A', 'd_min_corner_A', 'q_max_corner', 'master_path'])
 
 

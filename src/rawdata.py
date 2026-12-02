@@ -76,12 +76,10 @@ class RawData():
 
 
 
+        self.lamb = WAVELENGTH_A    # the same in every master file (see const.py)
+
         ## load relevant stuff from the master h5
         with h5py.File(self.master_path, 'r') as f:
-            self.azint_i = f['/entry/azint/dataset'][0,:]
-            self.azint_q = f['/entry/azint/bin_to_q'][0,:]
-            self.atten = f['/entry/instrument/attenuator/attenuator_transmission'][...]
-            self.lamb = f['/entry/instrument/beam/incident_wavelength'][...]
             self.beam_x = f['/entry/instrument/detector/beam_center_x'][...]
             self.beam_y = f['/entry/instrument/detector/beam_center_y'][...]
             self.count_time = f['/entry/instrument/detector/count_time'][...]
@@ -95,10 +93,6 @@ class RawData():
 
 
             self.clen = f['/entry/instrument/detector/distance'][...]
-
-            self.adu_hists = np.zeros((18,2048))
-            for module_i in range(18):
-                self.adu_hists[module_i,:] = f[f'/entry/instrument/detector/detectorSpecific/adu_histogram/module{module_i}'][:]
 
 
 

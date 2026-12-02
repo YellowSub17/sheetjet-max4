@@ -93,7 +93,7 @@ code, run `scripts/process.py --check-mask`, which recomputes each mask from its
 
 `python scripts/make_runtable.py` writes `data/runtable.csv`: what was collected, one row per run, from
 `data/datalog.csv`, `data/timelog.csv` and each run's master file (no frames are read, so it takes
-seconds). It is rebuilt from scratch every time. Master-file columns include `distance_m`, `energy_keV`,
+seconds). It is rebuilt from scratch every time. Master-file columns include `distance_m`,
 `n_images`, `n_cycles` (sub-frames summed per image), start and duration, per-image signal level
 (`pixel_sum_*`), and a `setup_id` shared by runs with the same distance, beam centre, wavelength, cycles and
 count time. Runs whose master file isn't on the machine keep their log columns. Timelog rows are matched by
