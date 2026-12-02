@@ -248,3 +248,29 @@ class ProcData():
         mean_ax = self.plot_mean(fig.add_subplot(gs[1, 0]))
         self.plot_mask(fig.add_subplot(gs[1, 1], sharex=mean_ax, sharey=mean_ax))
         return fig
+
+    def aniso(self, centre=None):
+        '''
+            Anisotropy of the run mean about a centre, as an aniso.Aniso (harmonics(), cake(),
+            relative_image(): see aniso.py). centre: None or 'beam' = the beam centre from the master
+            file (right for gas runs); 'ring' = fit the water ring's centre (right for sample runs);
+            or (x, y) in pixels.
+        '''
+        from aniso import Aniso, fit_ring_centre
+        a = Aniso(self, centre if isinstance(centre, (tuple, list)) else None)
+        if centre == 'ring':
+            fit_ring_centre(a)
+        return a
+
+    def plot_aniso(self, others=(), centre=None, others_centre=None):
+        '''
+            How far the run mean departs from its azimuthal average (the powder). Two figures:
+            the azimuthal harmonics (cos, sin, cos2, sin2 of phi, relative to I0) against q, with the
+            expected horizontal-polarization term, and the mean / azimuthal average image. Pass other
+            ProcData runs in others to overlay them (harmonics) and put them beside this one (images).
+            centre is for this run and others_centre for the others, as in aniso(): None / 'beam',
+            'ring' or (x, y). Returns the two figures.
+        '''
+        from aniso import plot_harmonics, plot_relative_images
+        runs = [self.aniso(centre)] + [o.aniso(others_centre) for o in others]
+        return plot_harmonics(runs), plot_relative_images(runs)

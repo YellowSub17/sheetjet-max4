@@ -20,7 +20,7 @@ pip install -e .
 ```
 
 This installs numpy, scipy, h5py, hdf5plugin (needed to read the compressed JUNGFRAU data) and
-matplotlib, and makes `src/rawdata.py`, `src/procdata.py`, `src/utils.py` and `src/const.py` importable from anywhere, so the scripts in
+matplotlib, and makes `src/rawdata.py`, `src/procdata.py`, `src/aniso.py`, `src/utils.py` and `src/const.py` importable from anywhere, so the scripts in
 `scripts/` and `plot/` run from any folder. The install is editable: changes to `src/` take effect
 without reinstalling. Activate the environment (`source .venv/bin/activate`) in each new shell.
 
@@ -107,7 +107,8 @@ what has been processed is in `data/proc/qc/summary.csv`.
 |---|---|
 | `src/const.py` | detector geometry, data paths |
 | `src/rawdata.py` | `RawData`: reads a raw run, builds the run mask, computes the powders and frame statistics, and writes them to the run's proc file |
-| `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections, and views it (`check_run`, `plot_powders`, `plot_mean`, `plot_mask`) |
+| `src/procdata.py` | `ProcData`: opens a proc file (datasets read on demand) and post-processes it, e.g. solid-angle and polarization corrections, and views it (`check_run`, `plot_powders`, `plot_mean`, `plot_mask`) and the anisotropy of the run mean (`aniso`, `plot_aniso`) |
+| `src/aniso.py` | anisotropy of a run's mean image against its azimuthal average (harmonics, cakes, ring-centre fit); used through `ProcData.aniso` and `ProcData.plot_aniso` |
 | `src/utils.py` | run-independent helpers: `geometry_maps` (per-pixel x, y, 2theta, q), `cake_index`, `pixel_factors` (solid angle and polarization), `array_hash`, and master-file readers (`read_master_info`, `present_data_files`) |
 | `scripts/process.py` | processes every run (mask, powders and frame statistics), skipping runs already done |
 | `scripts/make_runtable.py` | `data/runtable.csv`: one row per run with the datalog, the timelog and what each master file says (distance, energy, frames, timing, signal level) |
@@ -117,7 +118,7 @@ what has been processed is in `data/proc/qc/summary.csv`.
 | `plot/plot_powders.py` | powders of a run: I(q) against frame, and the mean |
 | `plot/plot_mask.py` | mask labels next to the run mean, and the mask overlaid on the mean |
 | `plot/plot_ff.py` | flat field used for a run, with each module's gain |
-| `plot/plot_aniso.py` | azimuthal anisotropy of sample and gas runs |
+| `plot/plot_aniso.py` | command line version of `ProcData.plot_aniso` for sample and gas runs, plus the ring-azimuth figure |
 | `plot/plot_qc.py` | QC image per run and `summary.csv` of all runs, in `data/proc/qc/` |
 
 
