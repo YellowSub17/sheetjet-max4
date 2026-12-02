@@ -114,6 +114,7 @@ what has been processed is in `data/proc/qc/summary.csv`.
 | `scripts/make_runtable.py` | `data/runtable.csv`: one row per run with the datalog, the timelog and what each master file says (distance, energy, frames, timing, signal level) |
 | `scripts/calib_flatfield.py` | fits the per-module flat field from the steps across module boundaries |
 | `scripts/slurm_process.sh`, `scripts/submit_all.sh` | SLURM job for one group, and the commands to submit one job per group |
+| `scripts/find_kinks.py` | scores every run's mean powder for narrow kinks (from the mask cutting different azimuths at different q) and flags the worst, to `data/proc/qc/kinks.csv` |
 | `scripts/check_blob.py` | checks whether the bright blob changes shape within or between runs |
 | `plot/plot_powders.py` | powders of a run: I(q) against frame, and the mean |
 | `plot/plot_mask.py` | mask labels next to the run mean, and the mask overlaid on the mean |
