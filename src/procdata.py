@@ -171,12 +171,16 @@ class ProcData():
     # ---- viewing: each draws on the axes it is given (or a new figure) and returns them; matplotlib
     # is only imported when one of these is first used, so ProcData stays light on a cluster
 
-    def plot_powders(self, ax=None, max_lines=None, cmap='viridis', corrected=False):
+    def plot_powders(self, ax=None, max_lines=None, cmap='viridis', corrected=False, color=None, label=None, alpha=1.0):
         '''
             I(q) of the run's frames, one line each, coloured by frame number (first frame darkest,
             last frame brightest). Every frame is drawn, or with max_lines at most that many, evenly
-            spaced. Prints a warning when it is about to draw more than 2000 lines (10,000 take about
-            5 s). corrected=True divides out the solid angle and polarization first (see corrected()).
+            spaced. corrected=True divides out the solid angle and polarization first (see corrected()).
+
+            To compare runs, draw them on the same axes (p1.plot_powders(ax); p2.plot_powders(ax, ...))
+            and tell them apart with color (one colour for every frame, instead of cmap) and label (shown
+            in a legend), with alpha < 1 for runs with many frames. Use corrected=True when the runs
+            have different detector distances, so both are per steradian.
         '''
         import matplotlib.pyplot as plt
         new = ax is None
@@ -184,10 +188,13 @@ class ProcData():
             _, ax = plt.subplots(figsize=(8, 4))
         I = self.corrected()['I'] if corrected else self.I
         rows = I if max_lines is None else I[::max(1, -(-len(I) // max_lines))]
-        if len(rows) > 2000:
-            print(f'number of lines ({len(rows)}) > 2000, plotting will take longer')
-        for colour, row in zip(plt.get_cmap(cmap)(np.linspace(0, 1, len(rows))), rows):
-            ax.plot(self.q, row, color=colour, lw=1)
+        colours = [color] * len(rows) if color is not None else plt.get_cmap(cmap)(np.linspace(0, 1, len(rows)))
+        for k, (colour, row) in enumerate(zip(colours, rows)):
+            ax.plot(self.q, row, color=colour, lw=1, alpha=alpha, label=label if k == 0 else None)
+        if label is not None:
+            legend = ax.legend()
+            for handle in getattr(legend, 'legend_handles', getattr(legend, 'legendHandles', [])):
+                handle.set_alpha(1)    # the swatch stays visible when the lines are faint
         ax.set_xlabel('q (1/$\\AA$)')
         ax.set_ylabel('I (corrected, per sr)' if corrected else 'I (mean per pixel)')
         if new:
